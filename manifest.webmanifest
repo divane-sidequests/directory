@@ -1,6 +1,6 @@
 {
-  "name": "Shop Shelf",
-  "short_name": "Shop Shelf",
+  "name": "Directory",
+  "short_name": "Directory",
   "description": "Saved shops and product finds: room sourcing, future home and personal shops.",
   "start_url": "./",
   "scope": "./",
