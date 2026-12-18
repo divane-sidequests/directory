@@ -1,6 +1,6 @@
 {
-  "name": "Directory",
-  "short_name": "Directory",
+  "name": "Finds",
+  "short_name": "Finds",
   "description": "Saved shops and product finds: room sourcing, future home and personal shops.",
   "start_url": "./",
   "scope": "./",

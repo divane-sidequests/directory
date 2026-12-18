@@ -1,4 +1,4 @@
-# Directory
+# Finds
 
 A small personal PWA for saving shops and product finds: room sourcing by wall, future-home pieces, and personal shops by category.
 

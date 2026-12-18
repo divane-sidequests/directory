@@ -114,7 +114,7 @@ function render() {
       ? `<div class="empty"><b>Nothing matches</b>Try another search or status.</div>`
       : items.length
         ? `<div class="empty"><b>Nothing saved here yet</b>Tap + to add your first find.</div>`
-        : `<div class="empty"><b>Welcome to Directory</b>Tap + to add your first find, or load your saved finds from a backup file.<br><button class="txt-btn primary" style="margin-top:14px" data-first-restore>Load a backup file</button></div>`;
+        : `<div class="empty"><b>Welcome to Finds</b>Tap + to add your first find, or load your saved finds from a backup file.<br><button class="txt-btn primary" style="margin-top:14px" data-first-restore>Load a backup file</button></div>`;
     return;
   }
 
@@ -377,7 +377,7 @@ function openEditor(id, preset = {}) {
 function openMenu() {
   const counts = STATUSES.map(s => [s, items.filter(i => i.status === s).length]);
   openSheet(`
-    <div class="sheet-h"><h2>Directory</h2><button class="txt-btn" data-act="close">Done</button></div>
+    <div class="sheet-h"><h2>Finds</h2><button class="txt-btn" data-act="close">Done</button></div>
     <span class="lbl">What the colours mean</span>
     <div class="legend">${counts.map(([s, n]) => `<div><span class="pill" data-s="${s}">${s} · ${n}</span>${STATUS_HELP[s]}</div>`).join('')}</div>
     <span class="lbl" style="margin-top:18px">Your data</span>
@@ -412,8 +412,8 @@ function openMenu() {
 }
 async function exportBackup() {
   const stamp = new Date().toISOString().slice(0, 10);
-  const name = `directory-backup-${stamp}.json`;
-  const blob = new Blob([JSON.stringify({ app: 'Directory', version: 1, exported: new Date().toISOString(), items }, null, 1)], { type: 'application/json' });
+  const name = `finds-backup-${stamp}.json`;
+  const blob = new Blob([JSON.stringify({ app: 'Finds', version: 1, exported: new Date().toISOString(), items }, null, 1)], { type: 'application/json' });
   const file = new File([blob], name, { type: 'application/json' });
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
     try { await navigator.share({ files: [file], title: name }); return; } catch (e) { if (e.name === 'AbortError') return; }
