@@ -32,7 +32,7 @@ function save() { localStorage.setItem(KEY, JSON.stringify(items)); }
 save();
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
-const ui = Object.assign({ view: 'room', status: null, closed: {}, lastSection: 'room', lastGroup: {} },
+const ui = Object.assign({ view: 'room', status: null, open: {}, lastSection: 'room', lastGroup: {} },
   JSON.parse(localStorage.getItem(UI_KEY) || '{}'));
 function saveUI() { localStorage.setItem(UI_KEY, JSON.stringify(ui)); }
 
@@ -91,23 +91,19 @@ function render() {
   const view = ui.view;
   const q = searchEl.value.trim().toLowerCase();
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('active', b.dataset.view === view));
-  $('#viewTitle').textContent = view === 'all' ? 'Everything' : SECTIONS[view].name;
+  $('#viewTitle').textContent = view === 'all' ? 'All finds' : SECTIONS[view].name;
 
   const inView = items.filter(it => view === 'all' || it.section === view);
   const searched = inView.filter(it => matches(it, q));
   const shown = searched.filter(it => !ui.status || it.status === ui.status);
 
   const total = inView.length;
-  const short = inView.filter(i => i.status === 'Shortlisted').length;
-  $('#viewSub').textContent = view === 'all'
-    ? `${total} finds across room, future home and shops`
-    : `${SECTIONS[view].sub} · ${total} saved${short ? `, ${short} shortlisted` : ''}`;
 
   // chips
   const counts = Object.fromEntries(STATUSES.map(s => [s, searched.filter(i => i.status === s).length]));
   chipsEl.innerHTML = `<button class="chip all ${!ui.status ? 'on' : ''}" data-chip="">All <span class="n">${searched.length}</span></button>` +
     STATUSES.filter(s => counts[s] || ui.status === s).map(s =>
-      `<button class="chip ${ui.status === s ? 'on' : ''}" data-s="${s}" data-chip="${s}"><span class="dot"></span>${s} <span class="n">${counts[s]}</span></button>`).join('');
+      `<button class="chip ${ui.status === s ? 'on' : ''}" data-s="${s}" data-chip="${s}"><span class="dot"></span>${s}</button>`).join('');
 
   if (!shown.length) {
     listEl.innerHTML = total
@@ -128,17 +124,13 @@ function render() {
       const gi = secItems.filter(i => i.group === g);
       const allInGroup = inView.filter(i => i.section === sec && i.group === g);
       const key = sec + '|' + g;
-      const closed = ui.closed[key] && !q && !ui.status;
-      const bar = STATUSES.map(s => {
-        const n = allInGroup.filter(i => i.status === s).length;
-        return n ? `<i data-s="${s}" style="flex:${n}"></i>` : '';
-      }).join('');
+      const closed = !ui.open[key] && !q && !ui.status;
+      const bar = STATUSES.map(s => allInGroup.some(i => i.status === s) ? `<i data-s="${s}"></i>` : '').join('');
       html += `<section class="group ${closed ? 'closed' : ''}" data-key="${esc(key)}">
         <button class="group-h" data-toggle="${esc(key)}">
           <span class="name">${view === 'all' ? `<span class="sec">${SECTIONS[sec].name}</span>` : ''}${esc(g)}</span>
-          <span class="count">${gi.length}</span>${CHEV}
+          <span class="dots">${bar}</span><span class="count">${gi.length}</span>${CHEV}
         </button>
-        <div class="bar">${bar}</div>
         <div class="cards">${gi.map(cardHTML).join('')}</div>
       </section>`;
     }
@@ -147,20 +139,15 @@ function render() {
 }
 
 function cardHTML(it) {
-  const links = (it.links || []).filter(l => safeUrl(l.url));
-  const linkBtns = links.slice(0, 3).map(l =>
-    `<a class="linkbtn" href="${esc(l.url)}" target="_blank" rel="noopener">${/instagram\.com/.test(l.url) ? ICON_IG : ICON_LINK}<span>${esc(linkLabel(l))}</span></a>`).join('') +
-    (links.length > 3 ? `<span class="price">+${links.length - 3} more</span>` : '');
+  const link = (it.links || []).find(l => safeUrl(l.url));
+  const line = it.details || it.notes || it.subtitle || '';
   return `<div class="card" data-s="${esc(it.status)}" data-id="${esc(it.id)}" role="button" tabindex="0">
-    <div class="card-top">
-      <div class="card-t">
-        <div class="title">${esc(it.title || '(untitled)')}</div>
-        ${it.subtitle ? `<div class="subtitle">${esc(it.subtitle)}</div>` : ''}
-      </div>
-      <button class="pill" data-s="${esc(it.status)}" data-status-for="${esc(it.id)}" aria-label="Change status">${esc(it.status)}</button>
+    <button class="sdot" data-s="${esc(it.status)}" data-status-for="${esc(it.id)}" aria-label="Status: ${esc(it.status)}. Tap to change"></button>
+    <div class="card-t">
+      <div class="title">${esc(it.title || '(untitled)')}</div>
+      ${line ? `<div class="details">${esc(line)}</div>` : ''}
     </div>
-    ${it.details || it.notes ? `<div class="details">${esc(it.details || it.notes)}</div>` : ''}
-    ${linkBtns || it.price ? `<div class="meta">${linkBtns}${it.price ? `<span class="price">${esc(it.price)}</span>` : ''}</div>` : ''}
+    ${link ? `<a class="open" href="${esc(link.url)}" target="_blank" rel="noopener" aria-label="Open link">${/instagram\.com/.test(link.url) ? ICON_IG : ICON_LINK}</a>` : ''}
   </div>`;
 }
 
@@ -232,8 +219,9 @@ function openEditor(id, preset = {}) {
     </div>
     <div class="field">
       <label for="f-details">Notes</label>
-      <textarea id="f-details" placeholder="What caught your eye, size, colour, anything to remember">${esc(it.details || '')}</textarea>
+      <textarea id="f-details" placeholder="Optional">${esc(it.details || '')}</textarea>
     </div>
+    <details class="more"><summary>More details</summary>
     <div class="field">
       <label for="f-sub">What it's for <span style="font-weight:400">(optional)</span></label>
       <input class="input" id="f-sub" placeholder="e.g. Wall-hung modular rails, or the seller" value="${esc(it.subtitle || '')}">
@@ -247,11 +235,11 @@ function openEditor(id, preset = {}) {
       <textarea id="f-notes" placeholder="Follow-ups, questions to ask the seller">${esc(it.notes || '')}</textarea>
     </div>
     <div class="field">
-      <span class="lbl">All links</span>
+      <span class="lbl">Other links</span>
       <div class="links-edit" id="f-links"></div>
-      <p class="hint">The first link is the one above. Add more for other products from the same shop.</p>
     </div>
     ${it.source ? `<p class="hint">Found in: ${esc(it.source)}</p>` : ''}
+    </details>
     ${isNew ? '' : '<button class="danger" data-act="delete">Delete this find</button>'}
   `;
 
@@ -353,7 +341,7 @@ function openEditor(id, preset = {}) {
         if (isNew) { out.added = Date.now(); items.unshift(out); }
         else items[items.findIndex(i => i.id === out.id)] = out;
         ui.lastSection = out.section; ui.lastGroup[out.section] = out.group;
-        ui.closed[out.section + '|' + out.group] = false;
+        ui.open[out.section + '|' + out.group] = true;
         if (isNew && ui.view !== 'all' && ui.view !== out.section) ui.view = out.section;
         if (ui.status && ui.status !== out.status) ui.status = null;
         save(); saveUI(); sheetDirty = null; closeSheet(); render();
@@ -451,7 +439,7 @@ listEl.addEventListener('click', e => {
   const st = e.target.closest('[data-status-for]');
   if (st) { openStatusPicker(st.dataset.statusFor); return; }
   const tg = e.target.closest('[data-toggle]');
-  if (tg) { const k = tg.dataset.toggle; ui.closed[k] = !ui.closed[k]; saveUI(); render(); return; }
+  if (tg) { const k = tg.dataset.toggle; ui.open[k] = !ui.open[k]; saveUI(); render(); return; }
   const card = e.target.closest('.card');
   if (card) openEditor(card.dataset.id);
 });
